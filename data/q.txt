@@ -1,0 +1,18 @@
+[out:xml][timeout:180];
+(
+  way["highway"~"path|footway|track|bridleway"](43.02,18.85,43.28,19.30);
+  relation["route"="hiking"](43.02,18.85,43.28,19.30);
+  way["highway"~"primary|secondary|tertiary|unclassified|residential|service|trunk"](43.02,18.85,43.28,19.30);
+  node["natural"~"peak|saddle|spring|cave_entrance"](43.02,18.85,43.28,19.30);
+  node["tourism"~"alpine_hut|wilderness_hut|viewpoint|camp_site|information"](43.02,18.85,43.28,19.30);
+  way["tourism"~"alpine_hut|wilderness_hut"](43.02,18.85,43.28,19.30);
+  node["amenity"~"parking|shelter"](43.02,18.85,43.28,19.30);
+  node["place"~"town|village|hamlet"](43.02,18.85,43.28,19.30);
+  way["natural"="water"](43.02,18.85,43.28,19.30);
+  relation["natural"="water"](43.02,18.85,43.28,19.30);
+  way["waterway"~"river|stream"](43.02,18.85,43.28,19.30);
+  way["boundary"="protected_area"](43.02,18.85,43.28,19.30);
+  relation["boundary"~"protected_area|national_park"](43.02,18.85,43.28,19.30);
+);
+(._;>;);
+out body;

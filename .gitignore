@@ -1,0 +1,11 @@
+# QGIS / GDAL privremeni fajlovi
+*.aux.xml
+*.qgz~
+*.qgs~
+*.qgd
+*.gpkg-wal
+*.gpkg-shm
+*.gpkg-journal
+.qgis_lock
+Thumbs.db
+desktop.ini

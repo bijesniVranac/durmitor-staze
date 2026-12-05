@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="sr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Planinarska mapa Durmitora</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<style>
+/* VOICE: a trustworthy field map, calm and exact, like a printed mountain sheet
+   IDEA: the folded survey map with its legend margin; the relief is the hero
+   PICTURE: the full-bleed shaded relief of the massif with every trail and summit on it
+   COLOUR and TYPE: land paper, contour brown, route magenta, lake blue; Overpass 800 + Overpass
+   LAYOUT: map fills the screen, a legend panel floats in the left margin, collapsible on phones */
+:root{color-scheme:light dark;--bg:light-dark(#fbfbf2,#0d1c24);--panel:light-dark(rgba(251,251,242,.96),rgba(13,28,36,.95));--ink:light-dark(#13242e,#e9efe9);--mute:light-dark(#5a6a70,#9fb2b8);--line:light-dark(#d9d6c4,#24414d);--brown:#a8551b;--mag:#d6127e;--lake:#3d8fc6}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:15px/1.45 Overpass,system-ui,sans-serif}
+#map{position:fixed;inset:0;background:#e9e4d2}
+.panel{position:fixed;z-index:1000;top:12px;left:12px;bottom:12px;width:330px;display:flex;flex-direction:column;background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:0 6px 24px rgba(0,0,0,.18);overflow:hidden}
+.head{padding:16px 16px 10px;border-bottom:1px solid var(--line)}
+h1{margin:0;font-weight:800;font-size:24px;line-height:1.05;text-wrap:balance}
+.sub{margin:4px 0 0;color:var(--mute);font-size:13px}
+.body{overflow-y:auto;padding:10px 16px 16px;flex:1}
+h2{font-size:13px;font-weight:800;margin:14px 0 6px;color:var(--brown)}
+.search{position:relative;margin-top:10px}
+.search input{width:100%;font:16px Overpass,sans-serif;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:light-dark(#fff,#132a35);color:var(--ink)}
+.search input:focus{outline:2px solid var(--mag);outline-offset:1px}
+#res{position:absolute;left:0;right:0;top:46px;background:light-dark(#fff,#132a35);border:1px solid var(--line);border-radius:8px;max-height:280px;overflow:auto;display:none;z-index:5}
+#res button{display:flex;justify-content:space-between;gap:8px;width:100%;text-align:left;border:0;background:none;padding:9px 12px;font:14px Overpass,sans-serif;color:var(--ink);cursor:pointer;min-height:40px}
+#res button:hover,#res button:focus{background:light-dark(#f1eee0,#1b3a47)}
+#res small{color:var(--mute);white-space:nowrap}
+.lyr{display:flex;align-items:center;gap:10px;padding:5px 0;cursor:pointer;font-size:14px}
+.lyr input{width:18px;height:18px;accent-color:var(--mag)}
+.sw{width:30px;height:14px;flex:none;display:inline-block}
+.routes{list-style:none;margin:0;padding:0}
+.routes button{display:grid;grid-template-columns:auto 1fr auto;gap:8px;align-items:center;width:100%;text-align:left;border:0;border-bottom:1px solid var(--line);background:none;padding:8px 2px;font:13.5px/1.25 Overpass,sans-serif;color:var(--ink);cursor:pointer;min-height:44px}
+.routes button:hover,.routes button.on{background:light-dark(#fbe3ef,#3a1530)}
+.ref{background:var(--mag);color:#fff;font-weight:800;font-size:12px;padding:2px 6px;border-radius:4px;white-space:nowrap}
+.km{color:var(--mute);white-space:nowrap;font-size:12.5px}
+.note{font-size:12px;color:var(--mute);margin-top:14px}
+.note a{color:inherit}
+.tog{display:none}
+/* map symbols */
+.pk{width:0;height:0;border-left:7px solid transparent;border-right:7px solid transparent;border-bottom:12px solid #5d4037;filter:drop-shadow(0 0 1px #fff) drop-shadow(0 0 1px #fff)}
+.pk.hi{border-left-width:8px;border-right-width:8px;border-bottom:14px solid #3e2208}
+.sym{display:flex;align-items:center;justify-content:center;border-radius:50%;color:#fff;font:800 11px Overpass,sans-serif;border:1.5px solid #fff;box-shadow:0 1px 3px rgba(0,0,0,.4);width:20px;height:20px}
+.sym.sq{border-radius:3px;background:#2563eb}
+.lbl{position:absolute;white-space:nowrap;pointer-events:none;font-family:Overpass,sans-serif;line-height:1.05;text-shadow:0 0 2px #fff,0 0 2px #fff,0 0 3px #fff,0 0 4px rgba(255,255,255,.9);color:#13242e}
+.lbl b{font-weight:800}.lbl .e{display:block;font-size:.8em;font-weight:600;color:#5d4037}
+.l-peak{font-size:12px;color:#3e2208}.l-peak.big{font-size:14px}
+.l-town{font-size:18px;font-weight:800;letter-spacing:.02em}.l-vil{font-size:13px;font-weight:600}.l-ham{font-size:11px;color:#333}
+.l-lake{font-size:12.5px;font-style:italic;font-weight:600;color:#0d4f8b}
+.l-hut{font-size:12px;font-weight:800;color:#8b1a1a}.l-poi{font-size:11px;color:#7f1d1d}
+.l-trail{font-size:11px;font-style:italic;color:#8b1a1a}
+.l-badge{font-size:11px;font-weight:800;color:#fff;background:var(--mag);border:1.5px solid #fff;border-radius:4px;padding:1px 5px;text-shadow:none;box-shadow:0 1px 2px rgba(0,0,0,.35)}
+.l-road{font-size:10.5px;font-weight:800;color:#fff;background:#c0392b;border-radius:3px;padding:1px 4px;text-shadow:none}
+.leaflet-popup-content{font:14px/1.4 Overpass,sans-serif;margin:12px 14px}
+.leaflet-popup-content h3{margin:0 0 4px;font-size:16px;font-weight:800}
+.leaflet-popup-content .m{color:#5a6a70;font-size:13px}
+#load{position:fixed;z-index:2000;right:16px;top:16px;background:var(--panel);border:1px solid var(--line);padding:8px 12px;border-radius:8px;font-size:13px}
+@media(max-width:700px){
+ .panel{top:auto;left:8px;right:8px;bottom:8px;width:auto;max-height:62vh}
+ .panel.closed .body{display:none}
+ .tog{display:block;flex:none;border:1px solid var(--line);background:none;color:var(--ink);border-radius:8px;font:600 13px Overpass,sans-serif;padding:8px 12px;min-height:40px}
+ h1{font-size:20px}
+}
+</style>
+</head>
+<body>
+<div id="map" role="application" aria-label="Mapa Durmitora"></div>
+<aside class="panel closed" id="panel">
+ <div class="head">
+  <div style="display:flex;gap:10px;align-items:flex-start;justify-content:space-between"><h1>Durmitor: planinarska mapa</h1><button class="tog" id="tog" aria-expanded="false">Legenda</button></div>
+  <p class="sub">Staze, vrhovi, jezera i pristupni putevi preko senčenog reljefa</p>
+  <div class="search"><input id="q" type="search" placeholder="Traži vrh, jezero, dom, selo…" autocomplete="off" aria-label="Pretraga"><div id="res" role="listbox"></div></div>
+ </div>
+ <div class="body">
+  <h2>Slojevi</h2>
+  <div id="layers"></div>
+  <h2>Markirane rute</h2>
+  <ul class="routes" id="routes"></ul>
+  <p class="note">Podaci: © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> saradnici (ODbL). Reljef: Copernicus DEM GLO-30. Izohipse na 50 m, podebljane na 250 m. Stanje staza na terenu može se razlikovati od mape.</p>
+ </div>
+</aside>
+<div id="load">Učitavanje podataka…</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+{
+const B=[[43.03,18.86],[43.27,19.29]];
+const map=L.map('map',{zoomControl:false,preferCanvas:true,minZoom:11,maxZoom:17,maxBounds:[[42.98,18.78],[43.32,19.37]],maxBoundsViscosity:.8}).setView([43.145,19.04],13);
+L.control.zoom({position:'topright'}).addTo(map);
+L.control.scale({imperial:false,position:'bottomright'}).addTo(map);
+map.attributionControl.setPrefix(false).addAttribution('© OpenStreetMap saradnici · Copernicus DEM');
+const relief=L.imageOverlay('reljef.jpg',B,{alt:'Senčeni reljef Durmitora'}).addTo(map);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const SAC={hiking:'laka planinarska',mountain_hiking:'planinarska (srednja)',demanding_mountain_hiking:'zahtjevna planinarska',alpine_hiking:'alpska',demanding_alpine_hiking:'zahtjevna alpska',difficult_alpine_hiking:'teška alpska'};
+const HW={trunk:'magistralni put',primary:'magistralni put',primary_link:'magistralni put',secondary:'regionalni put',tertiary:'lokalni put',unclassified:'seoski put',residential:'ulica',service:'pristupni put',track:'makadam / šumski put'};
+const hard=s=>/demanding|alpine/.test(s||'');
+map.createPane('labels').style.zIndex=640;map.getPane('labels').style.pointerEvents='none';
+
+/* ---------- label engine with collision avoidance ---------- */
+const labels=[];const lpane=map.getPane('labels');
+function addLabel(ll,html,cls,pri,minZ,size,off){const l={ll:L.latLng(ll),html,cls,pri,minZ,size,off:off??8,w:0,h:0,el:null,on:()=>true};labels.push(l);return l}
+function measure(l){const d=document.createElement('div');d.className='lbl '+l.cls;d.innerHTML=l.html;d.style.visibility='hidden';lpane.appendChild(d);l.w=d.offsetWidth;l.h=d.offsetHeight;l.el=d}
+function placeLabels(){
+ const z=map.getZoom(),bd=map.getBounds().pad(.15),boxes=[];
+ const hit=b=>boxes.some(o=>b.x<o.x+o.w&&b.x+b.w>o.x&&b.y<o.y+o.h&&b.y+b.h>o.y);
+ for(const l of labels){
+  if(!l.el)measure(l);
+  l.el.style.display='none';
+  if(z<l.minZ||!bd.contains(l.ll)||!l.on())continue;
+  const p=map.latLngToLayerPoint(l.ll),o=l.off;
+  const cands=o===0?[[-l.w/2,-l.h/2]]:[[o,-l.h/2],[-l.w-o,-l.h/2],[-l.w/2,-l.h-o+2],[-l.w/2,o-2],[o-2,-l.h-2],[o-2,2]];
+  for(const [dx,dy] of cands){const b={x:p.x+dx-2,y:p.y+dy-1,w:l.w+4,h:l.h+2};if(!hit(b)){boxes.push(b);Object.assign(l.el.style,{display:'block',left:(p.x+dx)+'px',top:(p.y+dy)+'px',visibility:'visible'});break}}
+ }
+}
+map.on('zoomend moveend',placeLabels);
+map.on('zoomstart',()=>{for(const l of labels)if(l.el)l.el.style.display='none'});
+
+/* ---------- geometry helpers ---------- */
+const parts=g=>g.type==='LineString'?[g.coordinates]:g.type==='MultiLineString'?g.coordinates:[];
+function mid(c){let t=0;const d=[];for(let i=1;i<c.length;i++){const a=c[i-1],b=c[i],dx=(b[0]-a[0])*Math.cos(a[1]*Math.PI/180),dy=b[1]-a[1];const s=Math.hypot(dx,dy)*111.32;d.push(s);t+=s}
+ let h=t/2;for(let i=0;i<d.length;i++){if(h<=d[i]){const f=d[i]?h/d[i]:0,a=c[i],b=c[i+1];return{ll:[a[1]+(b[1]-a[1])*f,a[0]+(b[0]-a[0])*f],km:t}}h-=d[i]}return{ll:[c[0][1],c[0][0]],km:t}}
+function centroid(g){const r=g.type==='Polygon'?g.coordinates[0]:g.coordinates.reduce((a,p)=>p[0].length>a.length?p[0]:a,[]);let x=0,y=0;for(const c of r){x+=c[0];y+=c[1]}return[y/r.length,x/r.length]}
+
+/* ---------- layer registry ---------- */
+const groups={};const vis={};
+function reg(id,name,sw,layer,on=true){groups[id]={name,sw,layer};vis[id]=on;if(on)layer.addTo(map)}
+const files=['np_granica','jezera','rijeke','putevi','staze','rute','parking','naselja','poi','vrhovi'];
+const D={};let got=0;
+Promise.all(files.map(f=>fetch(f+'.geojson').then(r=>r.json()).then(j=>{D[f]=j;document.getElementById('load').textContent='Učitavanje podataka… '+(++got)+'/'+files.length}))).then(build).catch(e=>{document.getElementById('load').textContent='Podaci se nisu učitali: '+e.message});
+
+function build(){
+ document.getElementById('load').remove();
+ const pop=(t,m)=>`<h3>${esc(t)}</h3>${m?`<div class="m">${m}</div>`:''}`;
+ // national park
+ reg('np','Granica NP Durmitor','<svg class="sw"><line x1="0" y1="7" x2="30" y2="7" stroke="#2e7d32" stroke-width="2.5" stroke-dasharray="6 4"/></svg>',L.geoJSON(D.np_granica,{interactive:false,style:{color:'#2e7d32',weight:2.5,dashArray:'8 6',fill:false}}));
+ // water
+ const water=L.layerGroup([
+  L.geoJSON(D.rijeke,{style:f=>({color:'#4a90c8',weight:f.properties.waterway==='river'?2.5:1.1,opacity:.9}),onEachFeature:(f,l)=>f.properties.name&&l.bindPopup(pop(f.properties.name,f.properties.waterway==='river'?'rijeka':'potok'))}),
+  L.geoJSON(D.jezera,{style:{color:'#2f7fb8',weight:1,fillColor:'#7fc4ec',fillOpacity:.9},onEachFeature:(f,l)=>l.bindPopup(pop(f.properties.name||'Jezero',[f.properties.water==='pond'?'lokva / bara':'jezero',f.properties.ele&&f.properties.ele+' m n.v.'].filter(Boolean).join(' · ')))})]);
+ reg('water','Jezera i rijeke','<svg class="sw"><rect width="30" height="14" rx="4" fill="#7fc4ec" stroke="#2f7fb8"/></svg>',water);
+ for(const f of D.jezera.features)if(f.properties.name)addLabel(centroid(f.geometry),esc(f.properties.name),'l-lake',f.properties.water==='pond'?45:66,12.5,0,0).on=()=>vis.water;
+ // roads
+ const RS={trunk:['#e8573a',5,'#8a2f1d'],primary:['#e8573a',5,'#8a2f1d'],primary_link:['#e8573a',4,'#8a2f1d'],secondary:['#f39c3c',4.2,'#8a4f12'],tertiary:['#f7d36b',3.6,'#7a6420'],unclassified:['#fff',3,'#6b6b6b'],residential:['#fff',2.6,'#6b6b6b'],service:['#fff',2,'#8a8a8a']};
+ const rf=D.putevi.features.filter(f=>f.properties.highway!=='track'),tf=D.putevi.features.filter(f=>f.properties.highway==='track');
+ const ord=['service','residential','unclassified','tertiary','secondary','primary_link','primary','trunk'];rf.sort((a,b)=>ord.indexOf(a.properties.highway)-ord.indexOf(b.properties.highway));
+ const rpop=p=>pop(p.name||(p.ref?'Put '+p.ref:HW[p.highway]||'Put'),[HW[p.highway],p.ref,p.surface==='asphalt'?'asfalt':p.surface==='gravel'?'makadam':p.surface].filter(Boolean).map(esc).join(' · '));
+ const roads=L.layerGroup([
+  L.geoJSON({type:'FeatureCollection',features:tf},{style:{color:'#7b5a3a',weight:1.8,dashArray:'6 4',opacity:.9},onEachFeature:(f,l)=>l.bindPopup(rpop(f.properties))}),
+  L.geoJSON({type:'FeatureCollection',features:rf},{interactive:false,style:f=>{const s=RS[f.properties.highway]||RS.service;return{color:s[2],weight:s[1]+1.6,opacity:.85}}}),
+  L.geoJSON({type:'FeatureCollection',features:rf},{style:f=>{const s=RS[f.properties.highway]||RS.service;return{color:s[0],weight:s[1],opacity:1}},onEachFeature:(f,l)=>l.bindPopup(rpop(f.properties))})]);
+ reg('roads','Pristupni putevi','<svg class="sw"><line x1="0" y1="7" x2="30" y2="7" stroke="#8a2f1d" stroke-width="6"/><line x1="0" y1="7" x2="30" y2="7" stroke="#e8573a" stroke-width="4"/></svg>',roads);
+ const seenRef=new Set();
+ for(const f of D.putevi.features){const p=f.properties;if(!p.ref||!/primary|secondary|trunk/.test(p.highway))continue;for(const c of parts(f.geometry)){const m=mid(c);if(m.km<.6)continue;addLabel(m.ll,esc(p.ref),'l-road',55,11,0,0).on=()=>vis.roads}}
+ for(const f of D.putevi.features){const p=f.properties;if(!p.name||!/tertiary|unclassified/.test(p.highway)||seenRef.has(p.name))continue;seenRef.add(p.name);const m=mid(parts(f.geometry)[0]);addLabel(m.ll,esc(p.name),'l-ham',20,14,0,0).on=()=>vis.roads}
+ // trails
+ const tstyle=f=>({color:hard(f.properties.sac_scale)?'#111':'#c62828',weight:2.4,dashArray:hard(f.properties.sac_scale)?'3 4':'8 4',opacity:1});
+ const tpop=p=>pop(p.name||'Pješačka staza',[SAC[p.sac_scale]||'planinarska staza',p.km+' km',p.trail_visibility&&'vidljivost: '+({excellent:'odlična',good:'dobra',intermediate:'srednja',bad:'loša',horrible:'vrlo loša',no:'bez traga'}[p.trail_visibility]||p.trail_visibility)].filter(Boolean).map(esc).join(' · '));
+ const trails=L.layerGroup([
+  L.geoJSON(D.staze,{interactive:false,style:{color:'#fff',weight:4.4,opacity:.75}}),
+  L.geoJSON(D.staze,{style:tstyle,onEachFeature:(f,l)=>{l.bindPopup(tpop(f.properties));l.on('mouseover',()=>l.setStyle({weight:4}));l.on('mouseout',()=>l.setStyle({weight:2.4}))}})]);
+ // routes
+ const sel={layer:null};
+ const routes=L.geoJSON(D.rute,{style:{color:'#e91e63',weight:9,opacity:.32,lineCap:'round'},onEachFeature:(f,l)=>{const p=f.properties;l.bindPopup(pop(p.name||'Markirana ruta'+(p.ref?' '+p.ref:''),[p.ref&&'oznaka '+p.ref,p.from&&p.to&&p.from+' → '+p.to,(p.distance||p.km)+' km'].filter(Boolean).map(esc).join(' · ')))}});
+ reg('routes','Markirane rute','<svg class="sw"><line x1="0" y1="7" x2="30" y2="7" stroke="#e91e63" stroke-opacity=".35" stroke-width="10"/><line x1="0" y1="7" x2="30" y2="7" stroke="#c62828" stroke-width="2.4" stroke-dasharray="7 3"/></svg>',routes);
+ reg('trails','Pješačke staze','<svg class="sw"><line x1="0" y1="4" x2="30" y2="4" stroke="#c62828" stroke-width="2.4" stroke-dasharray="7 3"/><line x1="0" y1="11" x2="30" y2="11" stroke="#111" stroke-width="2.4" stroke-dasharray="3 3"/></svg>',trails);
+ for(const f of D.rute.features){const p=f.properties;if(!p.ref)continue;for(const c of parts(f.geometry)){const m=mid(c);if(m.km<.8)continue;addLabel(m.ll,esc(p.ref),'l-badge',95,11,0,0).on=()=>vis.routes}}
+ for(const f of D.staze.features){const p=f.properties;if(!p.name)continue;const m=mid(parts(f.geometry)[0]);if(m.km<.3)continue;addLabel(m.ll,esc(p.name),'l-trail',35,14,0,0).on=()=>vis.trails}
+ // route list
+ const ul=document.getElementById('routes');const rl=routes.getLayers().sort((a,b)=>String(a.feature.properties.ref||'zz').localeCompare(String(b.feature.properties.ref||'zz'),'sr',{numeric:true}));
+ ul.innerHTML=rl.map((l,i)=>{const p=l.feature.properties;return`<li><button data-i="${i}"><span class="ref">${esc(p.ref||'—')}</span><span>${esc(p.name||(p.from&&p.to?p.from+' – '+p.to:'Markirana ruta'))}</span><span class="km">${esc(p.km)} km</span></button></li>`}).join('');
+ ul.onclick=e=>{const b=e.target.closest('button');if(!b)return;const l=rl[+b.dataset.i];for(const x of ul.querySelectorAll('.on'))x.classList.remove('on');
+  if(sel.layer)sel.layer.setStyle({color:'#e91e63',opacity:.32,weight:9});
+  if(sel.layer===l){sel.layer=null;return}
+  b.classList.add('on');sel.layer=l;l.setStyle({color:'#ffd600',opacity:.85,weight:10});l.bringToFront();if(!vis.routes)toggle('routes',true);map.fitBounds(l.getBounds(),{padding:[40,40]});closePanelMobile()};
+ // parking
+ reg('park','Parking','<span class="sym sq" style="width:16px;height:16px;font-size:10px">P</span>',L.geoJSON(D.parking,{pointToLayer:(f,ll)=>L.marker(ll,{icon:L.divIcon({className:'',html:'<div class="sym sq">P</div>',iconSize:[20,20]})}),onEachFeature:(f,l)=>l.bindPopup(pop(f.properties.name||'Parking','parking'))}));
+ // settlements
+ const PL={town:['#212121',12,'l-town',100,11],village:['#424242',7,'l-vil',70,11.5],hamlet:['#616161',5,'l-ham',30,13]};
+ reg('places','Naselja','<svg class="sw"><circle cx="15" cy="7" r="5" fill="#424242" stroke="#fff" stroke-width="1.5"/></svg>',L.geoJSON(D.naselja,{pointToLayer:(f,ll)=>{const s=PL[f.properties.place];return L.circleMarker(ll,{radius:s[1]/2,color:'#fff',weight:1.5,fillColor:s[0],fillOpacity:1})},onEachFeature:(f,l)=>l.bindPopup(pop(f.properties.name,{town:'grad',village:'selo',hamlet:'zaselak'}[f.properties.place]))}));
+ for(const f of D.naselja.features){const p=f.properties,s=PL[p.place];if(p.name)addLabel([f.geometry.coordinates[1],f.geometry.coordinates[0]],esc(p.name),s[2],s[3],s[4],0,s[1]/2+3).on=()=>vis.places}
+ // POI
+ const P={hut:['#b71c1c','⌂','Planinarski dom',85,11.5,'l-hut'],shelter:['#e65100','⌂','Sklonište / bivak',75,12.5,'l-hut'],camp:['#2e7d32','▲','Kamp',50,13,'l-poi'],view:['#f2b705','★','Vidikovac',45,13,'l-poi'],spring:['#1e88e5','','Izvor',25,14,'l-poi'],saddle:['#6d4c41','✕','Prevoj',40,13,'l-poi'],cave:['#424242','◖','Pećina / jama',35,14,'l-poi']};
+ const kind=p=>p.tourism==='alpine_hut'||p.tourism==='wilderness_hut'||(p.amenity==='shelter'&&/dom/i.test(p.name||''))?'hut':p.amenity==='shelter'?'shelter':p.tourism==='camp_site'?'camp':p.tourism==='viewpoint'?'view':p.natural==='spring'?'spring':p.natural==='saddle'?'saddle':'cave';
+ reg('poi','Domovi, skloništa, izvori, vidikovci','<span class="sym" style="background:#b71c1c;width:16px;height:16px;font-size:10px">⌂</span>',L.geoJSON(D.poi,{pointToLayer:(f,ll)=>{const k=P[kind(f.properties)];const s=k[1]?20:12;return L.marker(ll,{icon:L.divIcon({className:'',html:`<div class="sym" style="background:${k[0]};width:${s}px;height:${s}px">${k[1]}</div>`,iconSize:[s,s]})})},onEachFeature:(f,l)=>{const p=f.properties;l.bindPopup(pop(p.name||P[kind(p)][2],[P[kind(p)][2],p.ele&&p.ele+' m',p.description].filter(Boolean).map(esc).join(' · ')))}}));
+ for(const f of D.poi.features){const p=f.properties;if(!p.name)continue;const k=P[kind(p)];addLabel([f.geometry.coordinates[1],f.geometry.coordinates[0]],esc(p.name),k[5],k[3],k[4],0,12).on=()=>vis.poi}
+ // peaks
+ const pk=D.vrhovi.features.slice().sort((a,b)=>(+b.properties.ele||0)-(+a.properties.ele||0));
+ reg('peaks','Vrhovi','<span class="pk" style="display:inline-block"></span>',L.geoJSON({type:'FeatureCollection',features:pk},{pointToLayer:(f,ll)=>{const hi=+f.properties.ele>=2200;return L.marker(ll,{icon:L.divIcon({className:'',html:`<div class="pk${hi?' hi':''}"></div>`,iconSize:hi?[16,14]:[14,12],iconAnchor:hi?[8,9]:[7,8]})})},onEachFeature:(f,l)=>l.bindPopup(pop(f.properties.name,f.properties.ele?esc(f.properties.ele)+' m n.v.':'vrh'))}));
+ for(const f of pk){const p=f.properties,e=+p.ele||0;addLabel([f.geometry.coordinates[1],f.geometry.coordinates[0]],`<b>${esc(p.name)}</b>${e?`<span class="e">${e} m</span>`:''}`,'l-peak'+(e>=2300?' big':''),e>=2400?92:e>=2000?60+e/100:30+e/200,e>=2300?11:e>=2000?12:e>=1600?13:14,0,9).on=()=>vis.peaks}
+ labels.sort((a,b)=>b.pri-a.pri);
+ // relief toggle
+ reg('relief','Senčeni reljef i izohipse','<svg class="sw"><defs><linearGradient id="g"><stop offset="0" stop-color="#7fae6e"/><stop offset=".5" stop-color="#ead9a6"/><stop offset="1" stop-color="#f4f2f0"/></linearGradient></defs><rect width="30" height="14" rx="3" fill="url(#g)"/></svg>',relief);
+ // layer panel
+ const order=['peaks','routes','trails','poi','park','roads','places','water','np','relief'];
+ document.getElementById('layers').innerHTML=order.map(id=>`<label class="lyr"><input type="checkbox" id="c-${id}" ${vis[id]?'checked':''}>${groups[id].sw}<span>${groups[id].name}</span></label>`).join('')+
+  '<div class="lyr" style="cursor:default;padding-left:28px"><svg class="sw"><line x1="0" y1="7" x2="30" y2="7" stroke="#7b5a3a" stroke-width="2" stroke-dasharray="6 4"/></svg><span style="font-size:13px">makadam / šumski put</span></div>'+
+  '<div class="lyr" style="cursor:default;padding-left:28px"><svg class="sw"><line x1="0" y1="7" x2="30" y2="7" stroke="#111" stroke-width="2.4" stroke-dasharray="3 3"/></svg><span style="font-size:13px">zahtjevna / alpska staza</span></div>';
+ for(const id of order)document.getElementById('c-'+id).onchange=e=>toggle(id,e.target.checked);
+ placeLabels();
+ // search index
+ const idx=[];
+ const push=(n,t,ll,z,lay)=>n&&idx.push({n,t,ll,z,lay,k:n.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/đ/g,'dj')});
+ groups.peaks.layer.eachLayer(l=>push(l.feature.properties.name,(l.feature.properties.ele||'')+' m',l.getLatLng(),15,l));
+ groups.poi.layer.eachLayer(l=>push(l.feature.properties.name,P[kind(l.feature.properties)][2],l.getLatLng(),15,l));
+ groups.places.layer.eachLayer(l=>push(l.feature.properties.name,{town:'grad',village:'selo',hamlet:'zaselak'}[l.feature.properties.place],l.getLatLng(),14,l));
+ water.getLayers()[1].eachLayer(l=>push(l.feature.properties.name,'jezero',l.getBounds().getCenter(),15,l));
+ routes.eachLayer(l=>push((l.feature.properties.ref?l.feature.properties.ref+' ':'')+(l.feature.properties.name||''),'ruta',null,0,l));
+ const q=document.getElementById('q'),res=document.getElementById('res');let hits=[];
+ q.oninput=()=>{const s=q.value.trim().toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/đ/g,'dj');if(s.length<2){res.style.display='none';return}
+  hits=idx.filter(o=>o.k.includes(s)).sort((a,b)=>a.k.indexOf(s)-b.k.indexOf(s)).slice(0,12);
+  res.innerHTML=hits.length?hits.map((o,i)=>`<button role="option" data-i="${i}"><span>${esc(o.n)}</span><small>${esc(o.t)}</small></button>`).join(''):'<button disabled><span>Nema rezultata</span></button>';res.style.display='block'};
+ res.onclick=e=>{const b=e.target.closest('button[data-i]');if(!b)return;const o=hits[+b.dataset.i];res.style.display='none';q.value=o.n;
+  if(o.ll){map.setView(o.ll,o.z);setTimeout(()=>o.lay.openPopup(o.ll),350)}else{map.fitBounds(o.lay.getBounds(),{padding:[40,40]});o.lay.openPopup()}closePanelMobile()};
+ q.onkeydown=e=>{if(e.key==='Enter'){const b=res.querySelector('button[data-i]');b&&b.click()}if(e.key==='Escape')res.style.display='none'};
+ const u=location.hash.slice(1);if(u){const o=idx.find(x=>x.k.replace(/\s+/g,'-')===u);o&&o.ll&&map.setView(o.ll,o.z)}
+}
+function toggle(id,on){vis[id]=on;const c=document.getElementById('c-'+id);if(c)c.checked=on;on?groups[id].layer.addTo(map):map.removeLayer(groups[id].layer);placeLabels()}
+const panel=document.getElementById('panel'),tog=document.getElementById('tog');
+tog.onclick=()=>{const c=panel.classList.toggle('closed');tog.setAttribute('aria-expanded',String(!c));tog.textContent=c?'Legenda':'Zatvori'};
+function closePanelMobile(){if(innerWidth<=700){panel.classList.add('closed');tog.textContent='Legenda';tog.setAttribute('aria-expanded','false')}}
+}
+</script>
+</body>
+</html>
