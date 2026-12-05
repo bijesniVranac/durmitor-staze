@@ -2,6 +2,16 @@
 
 Ovo je planinarska mapa masiva Durmitor (Crna Gora). Na senčenom reljefu iz digitalnog modela terena prikazani su staze, markirane rute, vrhovi, jezera i pristupni putevi iz OpenStreetMap-a.
 
+## Interaktivna mapa (javno dostupna)
+
+Web mapa je javno objavljena na GitHub Pages i može je otvoriti svako, bez prijave:
+
+**https://bijesnivranac.github.io/durmitor-staze/**
+
+(direktna adresa: https://bijesnivranac.github.io/durmitor-staze/web/)
+
+Na mapi su slojevi koji se uključuju i isključuju, pretraga vrhova, jezera, domova i sela, spisak markiranih ruta sa dužinama i popup na svakom elementu. Radi i na telefonu.
+
 ## Sadržaj
 
 | Putanja | Šta je |
